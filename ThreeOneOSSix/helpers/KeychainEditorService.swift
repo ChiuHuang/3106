@@ -488,6 +488,12 @@ enum KeychainDBService {
                 attempts.append((label: "dir-gid", target: directory, group: group, isGroup: false))
                 attempts.append((label: "file-gid", target: path, group: group, isGroup: true))
             }
+            // Control probe (recorded only, body never runs under it): a
+            // container path bad_query grants routinely. control>=0 with
+            // every Keychains variant at -3 proves the refusal is
+            // target-specific; control=-3 proves bad_query is fully patched
+            // on this OS build.
+            attempts.append((label: "control-appdata", target: ContainerStore.appDataRoot, group: nil, isGroup: false))
             var attemptLog: [String] = []
             for attempt in attempts {
                 var pathC = attempt.target.utf8CString.map { Int8($0) }
@@ -499,6 +505,10 @@ enum KeychainDBService {
                     handle = bad_query(&pathC, true, nil, attempt.isGroup)
                 }
                 attemptLog.append("\(attempt.label)=\(handle)")
+                if attempt.label.hasPrefix("control") {
+                    if handle >= 0 { bad_query_release(handle) }
+                    continue
+                }
                 guard handle >= 0 else { continue }
                 do {
                     let result = try body()

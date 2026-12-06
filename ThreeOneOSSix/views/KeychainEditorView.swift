@@ -734,11 +734,11 @@ private struct KeychainItemDetailView: View {
         }
     }
 
-    private func detailRow(_ key: String, value: String) {
+    private func detailRow(_ key: String, value: String) -> some View {
         LabeledContent(language.text(key)) {
             Text(value.isEmpty ? "-" : value)
                 .font(.footnote.monospaced())
-                .foregroundStyle(value.isEmpty ? .secondary : .primary)
+                .foregroundStyle(value.isEmpty ? Color.secondary : Color.primary)
                 .textSelection(.enabled)
                 .multilineTextAlignment(.trailing)
         }

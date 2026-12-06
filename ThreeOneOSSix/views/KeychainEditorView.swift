@@ -377,7 +377,7 @@ struct KeychainEditorView: View {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.dbError = error.localizedDescription
+                    self.dbError = self.displayError(error)
                     self.dbLoading = false
                     self.backups = KeychainDBService.listBackups()
                 }
@@ -387,6 +387,16 @@ struct KeychainEditorView: View {
 
     private func refreshBackups() {
         backups = KeychainDBService.listBackups()
+    }
+
+    /// GrantFailure carries a localization key plus a diagnostic summary
+    /// (same pattern as FileBrowserView) — translate it instead of showing
+    /// the raw key from `localizedDescription`.
+    private func displayError(_ error: Error) -> String {
+        if let failure = error as? GrantFailure {
+            return "\(language.text(failure.errorDescription ?? "")) — \(failure.diagnosticSummary)"
+        }
+        return error.localizedDescription
     }
 
     private func createBackup() {
@@ -401,7 +411,7 @@ struct KeychainEditorView: View {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.dbError = error.localizedDescription
+                    self.dbError = self.displayError(error)
                 }
             }
         }
@@ -424,7 +434,7 @@ struct KeychainEditorView: View {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.dbError = error.localizedDescription
+                    self.dbError = self.displayError(error)
                     completion(false)
                 }
             }
@@ -443,7 +453,7 @@ struct KeychainEditorView: View {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.dbError = error.localizedDescription
+                    self.dbError = self.displayError(error)
                 }
             }
         }
@@ -463,7 +473,7 @@ struct KeychainEditorView: View {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.dbError = error.localizedDescription
+                    self.dbError = self.displayError(error)
                     self.dbLoading = false
                 }
             }
@@ -481,7 +491,7 @@ struct KeychainEditorView: View {
                     do {
                         try KeychainDBService.deleteRow(at: path, table: row.table, rowID: row.rowID)
                     } catch {
-                        if firstError == nil { firstError = error.localizedDescription }
+                        if firstError == nil { firstError = self.displayError(error) }
                     }
                 }
                 DispatchQueue.main.async {
@@ -591,10 +601,17 @@ private struct KeychainDBRowDetailView: View {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    errorMessage = error.localizedDescription
+                    self.errorMessage = self.displayError(error)
                 }
             }
         }
+    }
+
+    private func displayError(_ error: Error) -> String {
+        if let failure = error as? GrantFailure {
+            return "\(language.text(failure.errorDescription ?? "")) — \(failure.diagnosticSummary)"
+        }
+        return error.localizedDescription
     }
 }
 

@@ -446,8 +446,22 @@ enum KeychainDBService {
     private static func withGranted<T>(path: String, writable: Bool, _ body: () throws -> T) throws -> T {
         let directory = (path as NSString).deletingLastPathComponent
         if SandboxAccess.needsWorseQuery || SandboxAccess.backend == .badQuery || SandboxAccess.backend == .kernel {
-            return try SandboxAccess.withGrant(directory: directory, writable: writable) {
-                try body()
+            do {
+                return try SandboxAccess.withGrant(directory: directory, writable: writable) {
+                    try body()
+                }
+            } catch let failure as GrantFailure {
+                // Grant-level denial on worse_query: the body never ran, so a
+                // retry is safe. A stale Caches-swap/token cache is the usual
+                // suspect — drop cached tokens and try the grant chain once
+                // more before surfacing the failure.
+                guard case .denied = failure, SandboxAccess.needsWorseQuery else {
+                    throw failure
+                }
+                SandboxAccess.invalidateWorseQueryCache()
+                return try SandboxAccess.withGrant(directory: directory, writable: writable) {
+                    try body()
+                }
             }
         }
         // Unsupported backends (e.g. simulator/dev): try direct access.

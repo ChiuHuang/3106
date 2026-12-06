@@ -445,7 +445,34 @@ enum KeychainDBService {
 
     private static func withGranted<T>(path: String, writable: Bool, _ body: () throws -> T) throws -> T {
         let directory = (path as NSString).deletingLastPathComponent
-        if SandboxAccess.needsWorseQuery || SandboxAccess.backend == .badQuery || SandboxAccess.backend == .kernel {
+        switch SandboxAccess.backend {
+        case .kernel:
+            return try body()
+        case .badQuery, .worseQuery, .unsupported:
+            // bad_query first: it asks containermanagerd for a token with a
+            // ../ traversal part-domain to the exact target path, which can
+            // cover non-container paths like /var/Keychains that the
+            // worse_query Caches-swap query refuses (no token issued). On
+            // 26.7+ bad_query is patched and returns a negative handle, in
+            // which case we fall through to the backend's normal chain.
+            // A handle alone is not proof of coverage, so a permission
+            // error from the body releases the token and falls through.
+            for target in [directory, path] {
+                var pathC = target.utf8CString.map { Int8($0) }
+                let handle = bad_query(&pathC, true, nil, false)
+                guard handle >= 0 else { continue }
+                do {
+                    let result = try body()
+                    bad_query_release(handle)
+                    return result
+                } catch {
+                    bad_query_release(handle)
+                    guard GrantRetry.isPermissionDenied(error) else { throw error }
+                }
+            }
+            if SandboxAccess.backend == .unsupported {
+                return try body()
+            }
             do {
                 return try SandboxAccess.withGrant(directory: directory, writable: writable) {
                     try body()
@@ -464,8 +491,6 @@ enum KeychainDBService {
                 }
             }
         }
-        // Unsupported backends (e.g. simulator/dev): try direct access.
-        return try body()
     }
 
     private static func isSafeIdentifier(_ name: String) -> Bool {

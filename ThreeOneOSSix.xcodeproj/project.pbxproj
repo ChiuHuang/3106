@@ -108,6 +108,8 @@
 		3105E218 /* BackendNoticeBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E118; };
 		3105E219 /* FileReplaceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E119; };
 		3105E21A /* FileReplaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E11A; };
+		3106K201 /* KeychainEditorService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106K101; };
+		3106K202 /* KeychainEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106K102; };
 		3105E21B /* GestaltCardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E11B; };
 		3105E21C /* AppVersionComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3105E11C; };
 		3106G203 /* GestaltPlistMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3106G103; };
@@ -317,6 +319,8 @@
 		3106W911 /* SandboxDiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandboxDiagnosticsView.swift; sourceTree = "<group>"; };
 		3105E119 /* FileReplaceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileReplaceService.swift; sourceTree = "<group>"; };
 		3105E11A /* FileReplaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileReplaceView.swift; sourceTree = "<group>"; };
+		3106K101 /* KeychainEditorService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainEditorService.swift; sourceTree = "<group>"; };
+		3106K102 /* KeychainEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainEditorView.swift; sourceTree = "<group>"; };
 		3105E11B /* GestaltCardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestaltCardsView.swift; sourceTree = "<group>"; };
 		3105E11C /* AppVersionComparison.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppVersionComparison.swift; sourceTree = "<group>"; };
 		3106G103 /* GestaltPlistMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestaltPlistMerge.swift; sourceTree = "<group>"; };
@@ -488,6 +492,7 @@
 				3105E118 /* BackendNoticeBanner.swift */,
 				3106W911 /* SandboxDiagnosticsView.swift */,
 				3105E11A /* FileReplaceView.swift */,
+				3106K102 /* KeychainEditorView.swift */,
 				3105E11B /* GestaltCardsView.swift */,
 				3105E10E /* GestaltFieldEditorView.swift */,
 				3105E10F /* GestaltPresetListView.swift */,
@@ -601,6 +606,7 @@
 				3106G107 /* NotificationSoundPolicy.swift */,
 				3106G105 /* GestaltEditPolicy.swift */,
 				3105E119 /* FileReplaceService.swift */,
+				3106K101 /* KeychainEditorService.swift */,
 				3105E103 /* CleanerSafetyPolicy.swift */,
 				3105E104 /* CleanerHistory.swift */,
 				3105E105 /* CleanerMeasureCache.swift */,
@@ -809,6 +815,8 @@
 				3105E218,
 				3105E219,
 				3105E21A,
+				3106K201,
+				3106K202,
 				3105E21B,
 				3105E21C,
 				3105E207,

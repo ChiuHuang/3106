@@ -244,6 +244,16 @@ struct FeatureHubView: View {
                     }
 
                     NavigationLink {
+                        KeychainEditorView()
+                    } label: {
+                        card(
+                            "home.card.keychain",
+                            detail: "home.card.keychain_detail",
+                            icon: "key.fill"
+                        )
+                    }
+
+                    NavigationLink {
                         MigrationView()
                     } label: {
                         card(

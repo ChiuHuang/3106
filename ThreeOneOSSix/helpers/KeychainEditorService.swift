@@ -474,25 +474,19 @@ enum KeychainDBService {
             // query); every handle code is recorded and surfaced if all fail.
             // A handle alone is not proof of coverage, so a permission
             // error from the body releases the token and moves on.
-            struct BQAttempt {
-                let label: String
-                let target: String
-                let group: String?
-                let isGroup: Bool
-            }
             let privateDir = directory.hasPrefix("/private") ? directory : "/private" + directory
             let privateFile = path.hasPrefix("/private") ? path : "/private" + path
-            var attempts: [BQAttempt] = [
-                BQAttempt(label: "dir", target: directory, group: nil, isGroup: false),
-                BQAttempt(label: "file", target: path, group: nil, isGroup: false),
-                BQAttempt(label: "privdir", target: privateDir, group: nil, isGroup: false),
-                BQAttempt(label: "privfile", target: privateFile, group: nil, isGroup: false),
-                BQAttempt(label: "dir-group", target: directory, group: nil, isGroup: true),
-                BQAttempt(label: "var", target: "/var", group: nil, isGroup: false),
+            var attempts: [(label: String, target: String, group: String?, isGroup: Bool)] = [
+                (label: "dir", target: directory, group: nil, isGroup: false),
+                (label: "file", target: path, group: nil, isGroup: false),
+                (label: "privdir", target: privateDir, group: nil, isGroup: false),
+                (label: "privfile", target: privateFile, group: nil, isGroup: false),
+                (label: "dir-group", target: directory, group: nil, isGroup: true),
+                (label: "var", target: "/var", group: nil, isGroup: false),
             ]
             if let group = SandboxAccess.appGroup {
-                attempts.append(BQAttempt(label: "dir-gid", target: directory, group: group, isGroup: false))
-                attempts.append(BQAttempt(label: "file-gid", target: path, group: group, isGroup: true))
+                attempts.append((label: "dir-gid", target: directory, group: group, isGroup: false))
+                attempts.append((label: "file-gid", target: path, group: group, isGroup: true))
             }
             var attemptLog: [String] = []
             for attempt in attempts {

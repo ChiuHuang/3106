@@ -335,9 +335,16 @@ enum KeychainDBService {
     }
 
     static func listBackups() -> [URL] {
+        let fm = FileManager.default
         let dir = backupDirectory()
-        let urls = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.creationDateKey], options: [.skipsHiddenFiles])) ?? []
-        return urls.filter { $0.hasDirectoryPath }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+        let urls = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.creationDateKey], options: [.skipsHiddenFiles])) ?? []
+        // Skip empty folders left by failed backup attempts (the destination
+        // is created before the copy): a real backup contains a .db file.
+        return urls.filter { url in
+            guard url.hasDirectoryPath else { return false }
+            let contents = (try? fm.contentsOfDirectory(atPath: url.path)) ?? []
+            return contents.contains { $0.hasSuffix(".db") }
+        }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
     @discardableResult
@@ -355,14 +362,20 @@ enum KeychainDBService {
                       (path as NSString).lastPathComponent + "-shm" ]
         let srcDir = (path as NSString).deletingLastPathComponent
 
-        try withGranted(path: path, writable: false) {
-            for name in names {
-                let src = URL(fileURLWithPath: srcDir).appendingPathComponent(name)
-                guard fm.fileExists(atPath: src.path) else { continue }
-                let dst = destDir.appendingPathComponent(name)
-                if fm.fileExists(atPath: dst.path) { try? fm.removeItem(at: dst) }
-                try fm.copyItem(at: src, to: dst)
+        do {
+            try withGranted(path: path, writable: false) {
+                for name in names {
+                    let src = URL(fileURLWithPath: srcDir).appendingPathComponent(name)
+                    guard fm.fileExists(atPath: src.path) else { continue }
+                    let dst = destDir.appendingPathComponent(name)
+                    if fm.fileExists(atPath: dst.path) { try? fm.removeItem(at: dst) }
+                    try fm.copyItem(at: src, to: dst)
+                }
             }
+        } catch {
+            // Don't leave an empty/half backup folder behind on failure.
+            try? fm.removeItem(at: destDir)
+            throw error
         }
 
         // Write a small metadata file.
@@ -449,17 +462,49 @@ enum KeychainDBService {
         case .kernel:
             return try body()
         case .badQuery, .worseQuery, .unsupported:
-            // bad_query first: it asks containermanagerd for a token with a
-            // ../ traversal part-domain to the exact target path, which can
-            // cover non-container paths like /var/Keychains that the
-            // worse_query Caches-swap query refuses (no token issued). On
-            // 26.7+ bad_query is patched and returns a negative handle, in
-            // which case we fall through to the backend's normal chain.
+            // Test mode uses bad_query exclusively, on every backend: it
+            // asks containermanagerd for a token with a ../ traversal
+            // part-domain to the exact target path — the only grant shape
+            // that can cover non-container paths like /var/Keychains. The
+            // worse_query Caches-swap query returns no token for such paths
+            // (grant=-6: result present, copy_sandbox_token NULL), so there
+            // is deliberately no worse_query fallback here. Several
+            // bad_query variants are tried (directory/file, /var and
+            // /private/var spellings, group-flag token, App-Group class-7
+            // query); every handle code is recorded and surfaced if all fail.
             // A handle alone is not proof of coverage, so a permission
-            // error from the body releases the token and falls through.
-            for target in [directory, path] {
-                var pathC = target.utf8CString.map { Int8($0) }
-                let handle = bad_query(&pathC, true, nil, false)
+            // error from the body releases the token and moves on.
+            struct BQAttempt {
+                let label: String
+                let target: String
+                let group: String?
+                let isGroup: Bool
+            }
+            let privateDir = directory.hasPrefix("/private") ? directory : "/private" + directory
+            let privateFile = path.hasPrefix("/private") ? path : "/private" + path
+            var attempts: [BQAttempt] = [
+                BQAttempt(label: "dir", target: directory, group: nil, isGroup: false),
+                BQAttempt(label: "file", target: path, group: nil, isGroup: false),
+                BQAttempt(label: "privdir", target: privateDir, group: nil, isGroup: false),
+                BQAttempt(label: "privfile", target: privateFile, group: nil, isGroup: false),
+                BQAttempt(label: "dir-group", target: directory, group: nil, isGroup: true),
+                BQAttempt(label: "var", target: "/var", group: nil, isGroup: false),
+            ]
+            if let group = SandboxAccess.appGroup {
+                attempts.append(BQAttempt(label: "dir-gid", target: directory, group: group, isGroup: false))
+                attempts.append(BQAttempt(label: "file-gid", target: path, group: group, isGroup: true))
+            }
+            var attemptLog: [String] = []
+            for attempt in attempts {
+                var pathC = attempt.target.utf8CString.map { Int8($0) }
+                let handle: Int64
+                if let group = attempt.group {
+                    var groupC = group.utf8CString.map { Int8($0) }
+                    handle = bad_query(&pathC, true, &groupC, attempt.isGroup)
+                } else {
+                    handle = bad_query(&pathC, true, nil, attempt.isGroup)
+                }
+                attemptLog.append("\(attempt.label)=\(handle)")
                 guard handle >= 0 else { continue }
                 do {
                     let result = try body()
@@ -467,29 +512,16 @@ enum KeychainDBService {
                     return result
                 } catch {
                     bad_query_release(handle)
+                    attemptLog.append("\(attempt.label)-denied")
                     guard GrantRetry.isPermissionDenied(error) else { throw error }
                 }
             }
             if SandboxAccess.backend == .unsupported {
                 return try body()
             }
-            do {
-                return try SandboxAccess.withGrant(directory: directory, writable: writable) {
-                    try body()
-                }
-            } catch let failure as GrantFailure {
-                // Grant-level denial on worse_query: the body never ran, so a
-                // retry is safe. A stale Caches-swap/token cache is the usual
-                // suspect — drop cached tokens and try the grant chain once
-                // more before surfacing the failure.
-                guard case .denied = failure, SandboxAccess.needsWorseQuery else {
-                    throw failure
-                }
-                SandboxAccess.invalidateWorseQueryCache()
-                return try SandboxAccess.withGrant(directory: directory, writable: writable) {
-                    try body()
-                }
-            }
+            throw KeychainDBError.openFailed(
+                "bad_query[\(attemptLog.joined(separator: " "))] path=\(path) backend=\(SandboxAccess.backend.displayName)"
+            )
         }
     }
 
